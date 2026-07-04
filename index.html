@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>稲刈り注文管理</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="稲刈り注文">
+<meta name="theme-color" content="#4B7F52">
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+  :root{
+    --gold:#C99A3A;
+    --gold-light:#E7C87A;
+    --green:#3F6B47;
+    --green-dark:#2C4E33;
+    --soil:#6B4F3B;
+    --cream:#FAF6EC;
+    --paper:#FFFFFF;
+    --ink:#2C2A22;
+    --ink-soft:#6B6455;
+    --line:#E4DCC8;
+    --amber:#C98A2E;
+    --danger:#AE4B3A;
+    --ok:#3F6B47;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important; transition:none !important;}
+  }
+  body{
+    margin:0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+    background:var(--cream);
+    color:var(--ink);
+    padding-bottom:40px;
+  }
+  header{
+    background:linear-gradient(135deg, var(--green-dark), var(--green));
+    color:#fff;
+    padding:18px 16px 44px;
+    position:relative;
+    overflow:hidden;
+  }
+  header h1{
+    margin:0;
+    font-size:19px;
+    letter-spacing:.04em;
+    font-weight:700;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  header p{
+    margin:6px 0 0;
+    font-size:11.5px;
+    opacity:.85;
+  }
+  .ear{
+    width:20px; height:20px;
+    display:inline-block;
+    animation: sway 3.5s ease-in-out infinite;
+    transform-origin: bottom center;
+  }
+  @keyframes sway{
+    0%,100%{transform:rotate(-4deg);}
+    50%{transform:rotate(4deg);}
+  }
+  .summary-bar{
+    margin:-30px 12px 0;
+    background:var(--paper);
+    border-radius:var(--radius);
+    box-shadow:0 4px 14px rgba(43,45,20,.12);
+    display:flex;
+    flex-wrap:wrap;
+    overflow:hidden;
+    position:relative;
+    z-index:2;
+  }
+  .summary-item{
+    flex:1 1 20%;
+    min-width:64px;
+    text-align:center;
+    padding:10px 4px;
+    border-right:1px solid var(--line);
+  }
+  .summary-item:last-child{border-right:none;}
+  .summary-num{font-size:19px; font-weight:700; color:var(--green-dark);}
+  .summary-num.amber{color:var(--amber);}
+  .summary-num.danger{color:var(--danger);}
+  .summary-label{font-size:10.5px; color:var(--ink-soft); margin-top:2px;}
+
+  nav.tabs{
+    display:flex;
+    margin:16px 12px 0;
+    background:var(--paper);
+    border-radius:var(--radius);
+    padding:4px;
+    box-shadow:0 2px 8px rgba(43,45,20,.06);
+  }
+  nav.tabs button{
+    flex:1;
+    border:none;
+    background:transparent;
+    padding:9px 4px;
+    font-size:12.5px;
+    font-weight:600;
+    color:var(--ink-soft);
+    border-radius:8px;
+    cursor:pointer;
+  }
+  nav.tabs button.active{
+    background:var(--green);
+    color:#fff;
+  }
+
+  .panel{
+    margin:12px 12px 0;
+    background:var(--paper);
+    border-radius:var(--radius);
+    padding:14px;
+    box-shadow:0 2px 8px rgba(43,45,20,.06);
+    display:none;
+  }
+  .panel.active{display:block;}
+
+  .section-title{
+    font-size:13.5px;
+    font-weight:700;
+    color:var(--green-dark);
+    margin:0 0 10px;
+    padding-left:9px;
+    border-left:4px solid var(--gold);
+  }
+  .divider{
+    height:1px;
+    background:var(--line);
+    margin:16px 0;
+  }
+
+  label{
+    font-size:12px;
+    font-weight:600;
+    color:var(--ink);
+    display:block;
+    margin:10px 0 4px;
+  }
+  input[type=text], input[type=tel], input[type=date], textarea, select{
+    width:100%;
+    padding:8px 9px;
+    font-size:14px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    background:#FFFDF8;
+    color:var(--ink);
+    font-family:inherit;
+  }
+  input:focus, textarea:focus, select:focus{
+    outline:2px solid var(--gold);
+    outline-offset:1px;
+    border-color:var(--gold);
+  }
+  textarea{min-height:70px; resize:vertical;}
+  .checks{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-top:4px;
+  }
+  .chip{
+    border:1px solid var(--line);
+    background:#FFFDF8;
+    border-radius:20px;
+    padding:6px 12px;
+    font-size:12.5px;
+    cursor:pointer;
+    user-select:none;
+    color:var(--ink-soft);
+  }
+  .chip.on{
+    background:var(--green);
+    border-color:var(--green);
+    color:#fff;
+    font-weight:600;
+  }
+  .type-chip.on{
+    background:var(--amber);
+    border-color:var(--amber);
+  }
+
+  .btn{
+    display:inline-block;
+    border:none;
+    border-radius:10px;
+    padding:13px 16px;
+    font-size:14px;
+    font-weight:700;
+    cursor:pointer;
+    color:#fff;
+    background:var(--green);
+    min-height:44px;
+  }
+  .btn:disabled{opacity:.5; cursor:default;}
+  .btn.secondary{background:var(--soil);}
+  .btn.gold{background:var(--amber);}
+  .btn.danger{background:var(--danger);}
+  .btn.ghost{background:transparent; color:var(--green-dark); border:1px solid var(--green);}
+  .btn.block{width:100%; margin-top:10px;}
+  .btn-row{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
+  .btn-row .btn{flex:1; min-width:120px;}
+
+  .status-msg{
+    font-size:11.5px;
+    color:var(--ink-soft);
+    margin-top:6px;
+  }
+  .ocr-box{
+    background:#FFFDF8;
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:8px;
+    font-size:12px;
+    white-space:pre-wrap;
+    max-height:180px;
+    overflow:auto;
+    margin-top:8px;
+  }
+  .hint{
+    font-size:11px;
+    color:var(--ink-soft);
+    margin-top:6px;
+    line-height:1.5;
+  }
+
+  .search-row{
+    display:flex;
+    gap:8px;
+    margin-bottom:10px;
+  }
+  .search-row input{flex:1;}
+  .search-row select{width:auto; flex:0 0 92px;}
+
+  .customer-picker-wrap{
+    background:#F3F8F0;
+    border:1px solid var(--gold-light);
+    border-radius:8px;
+    padding:10px;
+    margin-bottom:12px;
+  }
+  .customer-picker-wrap label{margin-top:0;}
+  .paste-textarea{
+    min-height:140px;
+    font-size:13px;
+  }
+
+  .order-card{
+    border:1px solid var(--line);
+    border-left:5px solid var(--amber);
+    border-radius:8px;
+    padding:10px 12px;
+    margin-bottom:10px;
+    background:#FFFDF8;
+  }
+  .order-card.status-done{border-left-color:var(--ok);}
+  .order-card.status-progress{border-left-color:#4472A8;}
+  .order-card.status-pending{border-left-color:var(--amber);}
+  .order-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:8px;
+  }
+  .order-name{font-size:15px; font-weight:700;}
+  .order-badge{
+    font-size:10.5px;
+    padding:3px 8px;
+    border-radius:20px;
+    background:var(--amber);
+    color:#fff;
+    white-space:nowrap;
+    font-weight:700;
+  }
+  .order-badge.done{background:var(--ok);}
+  .order-badge.progress{background:#4472A8;}
+  .order-type-badge{
+    font-size:10px;
+    font-weight:700;
+    padding:2px 8px;
+    border-radius:20px;
+    background:var(--soil);
+    color:#fff;
+    white-space:nowrap;
+  }
+  .order-type-badge.set{background:var(--amber);}
+
+  .cal-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:10px;
+  }
+  .cal-nav-btn{
+    background:var(--green);
+    color:#fff;
+    border:none;
+    border-radius:8px;
+    padding:9px 16px;
+    font-size:17px;
+    font-weight:700;
+    min-height:40px;
+  }
+  .cal-month-label{
+    font-weight:700;
+    font-size:15px;
+    color:var(--green-dark);
+  }
+  .cal-grid{
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    gap:4px;
+  }
+  .cal-weekday{
+    text-align:center;
+    font-size:11px;
+    color:var(--ink-soft);
+    padding:2px 0 6px;
+    font-weight:700;
+  }
+  .cal-day{
+    position:relative;
+    min-height:50px;
+    border:1px solid var(--line);
+    border-radius:7px;
+    padding:4px 3px;
+    font-size:11px;
+    background:#FFFDF8;
+    cursor:pointer;
+  }
+  .cal-day.other-month{opacity:.3; cursor:default;}
+  .cal-day.today{border-color:var(--gold); border-width:2px;}
+  .cal-day.selected{background:var(--green);}
+  .cal-daynum{font-weight:700; font-size:12px;}
+  .cal-dots{
+    display:flex;
+    gap:2px;
+    margin-top:4px;
+    flex-wrap:wrap;
+  }
+  .cal-dot{width:6px; height:6px; border-radius:50%; background:var(--amber);}
+  .cal-dot.progress{background:#4472A8;}
+  .cal-dot.done{background:var(--ok);}
+  .cal-count{
+    position:absolute;
+    top:2px; right:3px;
+    font-size:9px;
+    background:var(--soil);
+    color:#fff;
+    border-radius:10px;
+    padding:0 5px;
+    font-weight:700;
+  }
+  .district-group{
+    margin-bottom:14px;
+  }
+  .district-group-header{
+    font-size:13px;
+    font-weight:700;
+    color:#fff;
+    background:var(--soil);
+    padding:6px 10px;
+    border-radius:8px 8px 0 0;
+    margin-bottom:-2px;
+  }
+  .district-group .order-card{
+    border-radius:0;
+  }
+  .district-group .order-card:last-child{
+    border-radius:0 0 8px 8px;
+  }
+  .order-meta{
+    font-size:12px;
+    color:var(--ink-soft);
+    margin-top:4px;
+    line-height:1.6;
+  }
+  .order-tags{
+    margin-top:6px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:5px;
+  }
+  .order-tag{
+    font-size:10.5px;
+    background:var(--green);
+    color:#fff;
+    padding:2px 8px;
+    border-radius:20px;
+  }
+  .order-actions{
+    display:flex;
+    gap:6px;
+    margin-top:8px;
+  }
+  .order-actions button{
+    flex:1;
+    font-size:12px;
+    padding:6px 4px;
+  }
+  .empty-state{
+    text-align:center;
+    padding:30px 10px;
+    color:var(--ink-soft);
+    font-size:13px;
+  }
+
+  .install-box{
+    margin:12px 12px 0;
+    background:#FFF9EA;
+    border:1px solid var(--gold-light);
+    border-radius:var(--radius);
+    padding:12px 14px;
+  }
+  .install-box summary{
+    font-size:13px;
+    font-weight:700;
+    color:var(--soil);
+    cursor:pointer;
+  }
+  .install-box ol{
+    font-size:12px;
+    color:var(--ink-soft);
+    padding-left:18px;
+    line-height:1.7;
+    margin:8px 0 0;
+  }
+
+  #printArea{display:none;}
+  @media print{
+    body *{visibility:hidden;}
+    #printArea, #printArea *{visibility:visible;}
+    #printArea{
+      display:block !important;
+      position:absolute;
+      top:0; left:0;
+      width:100%;
+      padding:10mm;
+    }
+    #printArea h2{font-size:16px; margin:0 0 4px;}
+    #printArea .print-sub{font-size:11px; color:#555; margin-bottom:10px;}
+    #printArea table{width:100%; border-collapse:collapse; font-size:11px;}
+    #printArea table th, #printArea table td{
+      border:1px solid #999;
+      padding:4px 6px;
+      text-align:left;
+      vertical-align:top;
+    }
+    #printArea .slip{font-size:13px; line-height:1.9;}
+    #printArea .slip .slip-label{
+      display:inline-block;
+      width:5.5em;
+      color:#444;
+      font-size:11px;
+    }
+    #printArea .slip-row{border-bottom:1px solid #ccc; padding:6px 0;}
+    #printArea .slip-title{font-size:18px; font-weight:700; margin-bottom:2px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>
+    <svg class="ear" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 2C12 2 8 6 8 11C8 14 9.5 16 12 16C14.5 16 16 14 16 11C16 6 12 2 12 2Z" fill="#E7C87A"/>
+      <path d="M12 16V22" stroke="#E7C87A" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M9 9C9 9 7 9.5 6.5 11.5" stroke="#E7C87A" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M15 9C15 9 17 9.5 17.5 11.5" stroke="#E7C87A" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>
+    稲刈り注文管理
+  </h1>
+  <p>注文を撮って読み取り → 整理 → 一覧管理 → Excel出力まで、これ一本で。</p>
+</header>
+
+<div class="summary-bar">
+  <div class="summary-item">
+    <div class="summary-num" id="sumTotal">0</div>
+    <div class="summary-label">全件</div>
+  </div>
+  <div class="summary-item">
+    <div class="summary-num amber" id="sumPending">0</div>
+    <div class="summary-label">未対応</div>
+  </div>
+  <div class="summary-item">
+    <div class="summary-num" style="color:#4472A8" id="sumProgress">0</div>
+    <div class="summary-label">日程調整中</div>
+  </div>
+  <div class="summary-item">
+    <div class="summary-num" id="sumDone">0</div>
+    <div class="summary-label">完了</div>
+  </div>
+  <div class="summary-item">
+    <div class="summary-num" style="color:var(--soil)" id="sumSet">0</div>
+    <div class="summary-label">セット件数</div>
+  </div>
+</div>
+
+<nav class="tabs">
+  <button class="active" data-tab="ocr">📋 メモ取込</button>
+  <button data-tab="form">📝 注文入力</button>
+  <button data-tab="calendar">📅 カレンダー</button>
+  <button data-tab="list">📋 注文一覧</button>
+</nav>
+
+<!-- ① メモ取込 -->
+<div class="panel active" id="panel-ocr">
+  <div class="section-title">メモから注文内容を取り込む</div>
+  <label>スマホのメモ・LINEなどからコピーした注文内容を貼り付け</label>
+  <textarea class="paste-textarea" id="pasteText" placeholder="例）田原太郎様　090-1234-5678　西赤石地区　7月20日　稲刈りお願いします"></textarea>
+
+  <div class="btn-row">
+    <button class="btn" id="analyzeButton">この内容を解析する</button>
+    <button class="btn ghost" id="pasteClearButton">クリア</button>
+  </div>
+  <div class="status-msg" id="pasteStatus"></div>
+
+  <div class="hint" id="extractHint" style="display:none;"></div>
+  <div class="btn-row" id="extractRow" style="display:none;">
+    <button class="btn gold" id="applyExtractButton">抽出候補を注文入力欄に反映</button>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn secondary" id="goToFormButton">この内容で注文入力へ進む →</button>
+  </div>
+  <p class="hint">※ 貼り付けたメモから、電話番号・お名前・希望日を自動で拾えることがあります（あくまで参考です）。「注文入力へ進む」を押すと、貼り付けた原文がメモとして注文に保存されます。</p>
+</div>
+
+<!-- ② 注文入力 -->
+<div class="panel" id="panel-form">
+  <div class="section-title" id="formTitle">お客様情報・注文内容の入力</div>
+
+  <div class="customer-picker-wrap">
+    <label>登録済みのお客様から選ぶ（新規の方は「-- 新規のお客様 --」のまま）</label>
+    <select id="customerPicker">
+      <option value="">-- 新規のお客様 --</option>
+    </select>
+  </div>
+
+  <label>お客様名 *</label>
+  <input type="text" id="orderName" placeholder="例）田原 太郎">
+
+  <label>電話番号</label>
+  <input type="tel" id="orderPhone" placeholder="例）090-xxxx-xxxx">
+
+  <label>住所</label>
+  <input type="text" id="orderAddress" placeholder="例）田原市〇〇町…">
+
+  <label>地区（コンバイン移動のまとめ単位）</label>
+  <input type="text" id="orderDistrict" placeholder="例）西赤石地区">
+
+  <label>圃場情報（地番・田んぼ番号など補足）</label>
+  <input type="text" id="orderFieldInfo" placeholder="例）田んぼ3枚 目安2反">
+
+  <div class="row" style="display:flex; gap:10px;">
+    <div style="flex:1;">
+      <label>受付日</label>
+      <input type="date" id="orderReceivedDate">
+    </div>
+    <div style="flex:1;">
+      <label>希望日</label>
+      <input type="date" id="orderDesiredDate">
+    </div>
+  </div>
+
+  <label>ご注文タイプ</label>
+  <div class="checks" id="orderTypeChips">
+    <div class="chip type-chip on" data-type="single">単品（工程ごとに料金）</div>
+    <div class="chip type-chip" data-type="set">セット（稲刈り+搬送+乾燥が同一料金）</div>
+  </div>
+  <div id="setPriceWrap" style="display:none;">
+    <label>セット料金（稲刈り+モミ運搬+乾燥 合計）</label>
+    <input type="text" id="orderSetPrice" placeholder="例）25,000円">
+    <p class="hint">セットの場合、稲刈り・モミ運搬・乾燥の3つには自動でチェックが入ります。袋詰め・モミ摺りはセット対象外なので、別途「料金メモ」に記入してください。</p>
+  </div>
+
+  <label>作業内容（該当するものをタップ）</label>
+  <div class="checks" id="workChips">
+    <div class="chip" data-val="稲刈り">稲刈り</div>
+    <div class="chip" data-val="モミ運搬">モミ運搬</div>
+    <div class="chip" data-val="乾燥">乾燥</div>
+    <div class="chip" data-val="袋詰め">袋詰め</div>
+    <div class="chip" data-val="モミ摺り">モミ摺り</div>
+  </div>
+
+  <label id="priceMemoLabel">料金メモ</label>
+  <textarea id="orderPriceMemo" placeholder="配達料金、乾燥料金、袋詰め料金、モミ摺り料金など"></textarea>
+
+  <label>作業内容メモ（補足）</label>
+  <textarea id="orderWorkMemo" placeholder="工程の詳細、時間指定など"></textarea>
+
+  <label>ステータス</label>
+  <select id="orderStatus">
+    <option value="pending">未対応</option>
+    <option value="progress">日程調整中</option>
+    <option value="done">完了</option>
+  </select>
+
+  <label>メモ原文（自動保存・編集不可）</label>
+  <div class="ocr-box" id="orderOcrTextDisplay">（なし）</div>
+  <input type="hidden" id="orderOcrText">
+  <input type="hidden" id="editingId">
+
+  <div class="btn-row">
+    <button class="btn block" id="saveOrderButton">この内容を保存する</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn ghost block" id="cancelEditButton" style="display:none;">編集をキャンセル</button>
+  </div>
+  <div class="status-msg" id="formStatus"></div>
+</div>
+
+<!-- ③ カレンダー -->
+<div class="panel" id="panel-calendar">
+  <div class="section-title">希望日カレンダー</div>
+  <div class="cal-header">
+    <button class="cal-nav-btn" id="calPrevBtn">‹</button>
+    <div class="cal-month-label" id="calMonthLabel"></div>
+    <button class="cal-nav-btn" id="calNextBtn">›</button>
+  </div>
+  <div class="cal-grid" id="calWeekdays"></div>
+  <div class="cal-grid" id="calGrid" style="margin-top:4px;"></div>
+  <p class="hint">日付をタップすると、その日の注文が下に表示されます。●の色は状況（未対応=オレンジ／調整中=青／完了=緑）です。</p>
+
+  <div class="divider"></div>
+  <div class="section-title" id="calDayTitle">日付を選択してください</div>
+  <div id="calDayList"></div>
+
+  <div class="divider"></div>
+  <div class="section-title">📌 希望日が未定の注文</div>
+  <div id="calUndecidedList"></div>
+</div>
+
+<!-- ④ 一覧 -->
+<div class="panel" id="panel-list">
+  <div class="section-title">注文一覧</div>
+
+  <div class="search-row">
+    <input type="text" id="searchInput" placeholder="お名前・電話・圃場で検索">
+  </div>
+  <div class="search-row">
+    <select id="statusFilter">
+      <option value="all">状況：すべて</option>
+      <option value="pending">未対応</option>
+      <option value="progress">調整中</option>
+      <option value="done">完了</option>
+    </select>
+    <select id="typeFilter">
+      <option value="all">タイプ：すべて</option>
+      <option value="single">単品</option>
+      <option value="set">セット</option>
+    </select>
+  </div>
+  <div class="search-row">
+    <select id="sortOrder" style="flex:1; width:auto;">
+      <option value="desiredAsc">希望日が近い順</option>
+      <option value="receivedDesc">受付が新しい順</option>
+      <option value="nameAsc">お客様名（あいうえお順）</option>
+    </select>
+  </div>
+
+  <div id="orderListContainer"></div>
+
+  <div class="divider"></div>
+  <div class="section-title">出力（表示中の一覧が対象）</div>
+  <div class="btn-row">
+    <button class="btn secondary" id="exportExcelButton">Excel(.xlsx)で出力</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn ghost block" id="printListButton">🖨 一覧を印刷する</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn gold" id="copyTsvHeaderButton">項目名ありでコピー</button>
+    <button class="btn gold" id="copyTsvDataButton">データのみコピー</button>
+  </div>
+  <div class="status-msg" id="exportStatus"></div>
+  <p class="hint">TSVコピーはスプレッドシートに直接貼り付けできます。iPhoneでコピーできない場合は下の欄が自動選択されるので、手動でコピーしてください。</p>
+  <textarea id="tsvFallback" style="margin-top:6px; display:none;"></textarea>
+</div>
+
+<details class="install-box">
+  <summary>📱 ホーム画面に追加する方法（iPhone）</summary>
+  <ol>
+    <li>Safariでこのページを開く</li>
+    <li>下部（または上部）の「共有」ボタン（□に↑）をタップ</li>
+    <li>「ホーム画面に追加」を選択</li>
+    <li>名前を確認して「追加」をタップ</li>
+    <li>ホーム画面のアイコンから、アプリのようにすぐ開けます</li>
+  </ol>
+</details>
+
+<details class="install-box">
+  <summary>🌐 GitHub Pagesで公開する手順</summary>
+  <ol>
+    <li>GitHubで新しいリポジトリを作成（例：inekari-chuumon）</li>
+    <li>このファイルを <code>index.html</code> という名前でアップロード</li>
+    <li>リポジトリの Settings → Pages を開く</li>
+    <li>Branch を「main」、フォルダを「/root」に設定して Save</li>
+    <li>数分後、<code>https://ユーザー名.github.io/リポジトリ名/</code> で公開されます</li>
+  </ol>
+</details>
+
+<div id="printArea"></div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'inekari_orders_v1';
+  let orders = [];
+  try{
+    orders = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  }catch(e){ orders = []; }
+
+  let selectedWork = [];
+  let orderType = 'single';
+  let lastOcrText = '';
+
+  // ---------- タブ切り替え ----------
+  const tabButtons = document.querySelectorAll('nav.tabs button');
+  const panels = {
+    ocr: document.getElementById('panel-ocr'),
+    form: document.getElementById('panel-form'),
+    calendar: document.getElementById('panel-calendar'),
+    list: document.getElementById('panel-list'),
+  };
+  function showTab(name){
+    tabButtons.forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+    Object.keys(panels).forEach(k=>panels[k].classList.toggle('active', k===name));
+    if(name==='list') renderList();
+    if(name==='calendar') renderCalendar();
+    if(name==='form') updateCustomerPicker();
+  }
+  tabButtons.forEach(b=>b.addEventListener('click', ()=>showTab(b.dataset.tab)));
+
+  // ---------- メモ取込 ----------
+  const pasteText = document.getElementById('pasteText');
+  const analyzeButton = document.getElementById('analyzeButton');
+  const pasteClearButton = document.getElementById('pasteClearButton');
+  const pasteStatus = document.getElementById('pasteStatus');
+  const extractHint = document.getElementById('extractHint');
+  const extractRow = document.getElementById('extractRow');
+  const applyExtractButton = document.getElementById('applyExtractButton');
+  const goToFormButton = document.getElementById('goToFormButton');
+
+  let extractedGuess = {};
+
+  analyzeButton.addEventListener('click', ()=>{
+    const text = pasteText.value.trim();
+    if(!text){ alert('メモの内容を貼り付けてください。'); return; }
+    lastOcrText = text;
+    runExtraction(text);
+    pasteStatus.textContent = 'ステータス: 解析しました';
+  });
+
+  pasteClearButton.addEventListener('click', ()=>{
+    pasteText.value = '';
+    lastOcrText = '';
+    pasteStatus.textContent = '';
+    extractRow.style.display = 'none';
+    extractHint.style.display = 'none';
+    extractedGuess = {};
+  });
+
+  function runExtraction(text){
+    const guess = {};
+    const phoneMatch = text.match(/0\d{1,4}[-‐ー]\d{1,4}[-‐ー]\d{3,4}/);
+    if(phoneMatch) guess.phone = phoneMatch[0].replace(/[‐ー]/g,'-');
+
+    const dateMatch = text.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+    if(dateMatch){
+      const now = new Date();
+      const mm = String(dateMatch[1]).padStart(2,'0');
+      const dd = String(dateMatch[2]).padStart(2,'0');
+      guess.date = `${now.getFullYear()}-${mm}-${dd}`;
+    }
+
+    const nameMatch = text.match(/([一-龠々ぁ-んァ-ヶA-Za-z　\s]{2,10})\s*様/);
+    if(nameMatch) guess.name = nameMatch[1].replace(/\s+/g,' ').trim();
+
+    extractedGuess = guess;
+    const found = [];
+    if(guess.name) found.push(`お名前候補「${guess.name}」`);
+    if(guess.phone) found.push(`電話候補「${guess.phone}」`);
+    if(guess.date) found.push(`希望日候補「${guess.date}」`);
+
+    if(found.length){
+      extractHint.textContent = '抽出できた候補: ' + found.join(' / ') + '（あくまで参考です。反映後に必ず確認してください）';
+      extractHint.style.display = 'block';
+      extractRow.style.display = 'flex';
+    }else{
+      extractHint.style.display = 'none';
+      extractRow.style.display = 'none';
+    }
+  }
+
+  applyExtractButton.addEventListener('click', ()=>{
+    if(extractedGuess.name && !document.getElementById('orderName').value){
+      document.getElementById('orderName').value = extractedGuess.name;
+    }
+    if(extractedGuess.phone && !document.getElementById('orderPhone').value){
+      document.getElementById('orderPhone').value = extractedGuess.phone;
+    }
+    if(extractedGuess.date && !document.getElementById('orderDesiredDate').value){
+      document.getElementById('orderDesiredDate').value = extractedGuess.date;
+    }
+    document.getElementById('orderOcrText').value = lastOcrText;
+    document.getElementById('orderOcrTextDisplay').textContent = lastOcrText || '（なし）';
+    showTab('form');
+  });
+
+  goToFormButton.addEventListener('click', ()=>{
+    document.getElementById('orderOcrText').value = lastOcrText;
+    document.getElementById('orderOcrTextDisplay').textContent = lastOcrText || '（なし）';
+    showTab('form');
+  });
+
+  // ---------- 注文入力フォーム ----------
+  const SET_ITEMS = ['稲刈り','モミ運搬','乾燥'];
+  const typeChips = document.querySelectorAll('#orderTypeChips .type-chip');
+  const setPriceWrap = document.getElementById('setPriceWrap');
+  const priceMemoLabel = document.getElementById('priceMemoLabel');
+
+  function setOrderType(type){
+    orderType = type;
+    typeChips.forEach(c=>c.classList.toggle('on', c.dataset.type===type));
+    if(type === 'set'){
+      setPriceWrap.style.display = 'block';
+      priceMemoLabel.textContent = '料金メモ（セット対象外：袋詰め・モミ摺りなど）';
+      SET_ITEMS.forEach(v=>{
+        if(!selectedWork.includes(v)) selectedWork.push(v);
+      });
+      chips.forEach(c=>c.classList.toggle('on', selectedWork.includes(c.dataset.val)));
+    }else{
+      setPriceWrap.style.display = 'none';
+      priceMemoLabel.textContent = '料金メモ';
+    }
+  }
+
+  typeChips.forEach(c=>{
+    c.addEventListener('click', ()=> setOrderType(c.dataset.type));
+  });
+
+  const chips = document.querySelectorAll('#workChips .chip');
+  chips.forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      const val = chip.dataset.val;
+      if(selectedWork.includes(val)){
+        selectedWork = selectedWork.filter(v=>v!==val);
+        chip.classList.remove('on');
+      }else{
+        selectedWork.push(val);
+        chip.classList.add('on');
+      }
+    });
+  });
+
+  function resetForm(){
+    document.getElementById('orderName').value = '';
+    document.getElementById('orderPhone').value = '';
+    document.getElementById('orderAddress').value = '';
+    document.getElementById('orderDistrict').value = '';
+    document.getElementById('orderFieldInfo').value = '';
+    document.getElementById('orderReceivedDate').value = todayStr();
+    document.getElementById('orderDesiredDate').value = '';
+    document.getElementById('orderWorkMemo').value = '';
+    document.getElementById('orderPriceMemo').value = '';
+    document.getElementById('orderSetPrice').value = '';
+    document.getElementById('orderStatus').value = 'pending';
+    document.getElementById('orderOcrText').value = '';
+    document.getElementById('orderOcrTextDisplay').textContent = '（なし）';
+    document.getElementById('editingId').value = '';
+    document.getElementById('customerPicker').value = '';
+    selectedWork = [];
+    chips.forEach(c=>c.classList.remove('on'));
+    setOrderType('single');
+    document.getElementById('formTitle').textContent = 'お客様情報・注文内容の入力';
+    document.getElementById('cancelEditButton').style.display = 'none';
+    document.getElementById('formStatus').textContent = '';
+  }
+
+  function todayStr(){
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+
+  // ---------- 登録済みお客様から選ぶ ----------
+  const customerPicker = document.getElementById('customerPicker');
+
+  function getUniqueCustomers(){
+    const map = {};
+    orders.forEach(o=>{
+      const key = (o.name||'').trim();
+      if(!key) return;
+      map[key] = {
+        name: o.name,
+        phone: o.phone || '',
+        address: o.address || '',
+        district: o.district || ''
+      };
+    });
+    return Object.values(map).sort((a,b)=> a.name.localeCompare(b.name, 'ja'));
+  }
+
+  function updateCustomerPicker(){
+    const customers = getUniqueCustomers();
+    const current = customerPicker.value;
+    customerPicker.innerHTML = '<option value="">-- 新規のお客様 --</option>' +
+      customers.map(c=>`<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}${c.district ? '（'+escapeHtml(c.district)+'）' : ''}</option>`).join('');
+    if(customers.some(c=>c.name===current)) customerPicker.value = current;
+  }
+
+  customerPicker.addEventListener('change', ()=>{
+    const name = customerPicker.value;
+    if(!name) return;
+    const customers = getUniqueCustomers();
+    const c = customers.find(x=>x.name===name);
+    if(!c) return;
+    document.getElementById('orderName').value = c.name;
+    document.getElementById('orderPhone').value = c.phone;
+    document.getElementById('orderAddress').value = c.address;
+    document.getElementById('orderDistrict').value = c.district;
+    document.getElementById('formStatus').textContent = `「${c.name}」さんの情報を反映しました。希望日・作業内容などを入力してください。`;
+  });
+
+
+  document.getElementById('orderReceivedDate').value = todayStr();
+
+  document.getElementById('saveOrderButton').addEventListener('click', ()=>{
+    const name = document.getElementById('orderName').value.trim();
+    if(!name){
+      alert('お客様名を入力してください。');
+      return;
+    }
+    const editingId = document.getElementById('editingId').value;
+    const record = {
+      id: editingId || ('o_' + Date.now()),
+      name: name,
+      phone: document.getElementById('orderPhone').value.trim(),
+      address: document.getElementById('orderAddress').value.trim(),
+      district: document.getElementById('orderDistrict').value.trim(),
+      fieldInfo: document.getElementById('orderFieldInfo').value.trim(),
+      receivedDate: document.getElementById('orderReceivedDate').value,
+      desiredDate: document.getElementById('orderDesiredDate').value,
+      orderType: orderType,
+      setPrice: orderType === 'set' ? document.getElementById('orderSetPrice').value.trim() : '',
+      workItems: selectedWork.slice(),
+      workMemo: document.getElementById('orderWorkMemo').value.trim(),
+      priceMemo: document.getElementById('orderPriceMemo').value.trim(),
+      status: document.getElementById('orderStatus').value,
+      ocrText: document.getElementById('orderOcrText').value,
+      updatedAt: new Date().toISOString()
+    };
+
+    if(editingId){
+      const idx = orders.findIndex(o=>o.id===editingId);
+      if(idx>-1) orders[idx] = record;
+    }else{
+      orders.push(record);
+    }
+    saveOrders();
+    document.getElementById('formStatus').textContent = '保存しました。';
+    resetForm();
+    showTab('list');
+  });
+
+  document.getElementById('cancelEditButton').addEventListener('click', resetForm);
+
+  // ---------- 保存 ----------
+  function saveOrders(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+    updateSummary();
+  }
+
+  function updateSummary(){
+    document.getElementById('sumTotal').textContent = orders.length;
+    document.getElementById('sumPending').textContent = orders.filter(o=>o.status==='pending').length;
+    document.getElementById('sumProgress').textContent = orders.filter(o=>o.status==='progress').length;
+    document.getElementById('sumDone').textContent = orders.filter(o=>o.status==='done').length;
+    document.getElementById('sumSet').textContent = orders.filter(o=>o.orderType==='set').length;
+  }
+
+  // ---------- 一覧 ----------
+  const searchInput = document.getElementById('searchInput');
+  const statusFilter = document.getElementById('statusFilter');
+  const typeFilter = document.getElementById('typeFilter');
+  const sortOrder = document.getElementById('sortOrder');
+  const orderListContainer = document.getElementById('orderListContainer');
+
+  searchInput.addEventListener('input', renderList);
+  statusFilter.addEventListener('change', renderList);
+  typeFilter.addEventListener('change', renderList);
+  sortOrder.addEventListener('change', renderList);
+
+  function getFilteredSorted(){
+    const q = searchInput.value.trim().toLowerCase();
+    const st = statusFilter.value;
+    const tp = typeFilter.value;
+    let list = orders.filter(o=>{
+      if(st !== 'all' && o.status !== st) return false;
+      if(tp !== 'all' && (o.orderType||'single') !== tp) return false;
+      if(!q) return true;
+      const hay = [o.name, o.phone, o.fieldInfo, o.address].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+    const mode = sortOrder.value;
+    list = list.slice();
+    if(mode === 'desiredAsc'){
+      list.sort((a,b)=> (a.desiredDate||'9999-99-99').localeCompare(b.desiredDate||'9999-99-99'));
+    }else if(mode === 'receivedDesc'){
+      list.sort((a,b)=> (b.receivedDate||'').localeCompare(a.receivedDate||''));
+    }else if(mode === 'nameAsc'){
+      list.sort((a,b)=> a.name.localeCompare(b.name, 'ja'));
+    }
+    return list;
+  }
+
+  const statusLabel = {pending:'未対応', progress:'調整中', done:'完了'};
+  const statusClass = {pending:'status-pending', progress:'status-progress', done:'status-done'};
+  const badgeClass = {pending:'', progress:'progress', done:'done'};
+
+  function orderCardHtml(o){
+    const tags = (o.workItems||[]).map(w=>`<span class="order-tag">${escapeHtml(w)}</span>`).join('');
+    const isSet = o.orderType === 'set';
+    const typeBadge = `<span class="order-type-badge ${isSet?'set':''}">${isSet?'セット':'単品'}</span>`;
+    const priceLine = isSet
+      ? `セット料金: ${escapeHtml(o.setPrice || '未入力')}`
+      : (o.priceMemo ? `料金メモ: ${escapeHtml(o.priceMemo)}` : '');
+    return `
+      <div class="order-card ${statusClass[o.status]||''}">
+        <div class="order-top">
+          <div class="order-name">${escapeHtml(o.name)} ${typeBadge}</div>
+          <div class="order-badge ${badgeClass[o.status]||''}">${statusLabel[o.status]||o.status}</div>
+        </div>
+        <div class="order-meta">
+          ${o.phone ? '📞 '+escapeHtml(o.phone)+'<br>' : ''}
+          ${o.district ? '🚜 '+escapeHtml(o.district)+'<br>' : ''}
+          ${o.fieldInfo ? '🌾 '+escapeHtml(o.fieldInfo)+'<br>' : ''}
+          希望日: ${o.desiredDate || '未定'} ／ 受付: ${o.receivedDate || '-'}
+          ${priceLine ? '<br>'+priceLine : ''}
+        </div>
+        <div class="order-tags">${tags}</div>
+        <div class="order-actions">
+          <button class="btn ghost" data-action="edit" data-id="${o.id}">編集</button>
+          <button class="btn gold" data-action="print" data-id="${o.id}">🖨 印刷</button>
+          <button class="btn danger" data-action="delete" data-id="${o.id}">削除</button>
+        </div>
+      </div>`;
+  }
+
+  function renderList(){
+    const list = getFilteredSorted();
+    updateSummary();
+    if(list.length === 0){
+      orderListContainer.innerHTML = '<div class="empty-state">該当する注文がありません。「注文入力」から新規登録してください。</div>';
+      return;
+    }
+    orderListContainer.innerHTML = list.map(orderCardHtml).join('');
+  }
+
+  function handleCardAction(action, id){
+    if(action === 'edit'){
+      loadOrderIntoForm(id);
+      showTab('form');
+    }else if(action === 'delete'){
+      if(confirm('この注文を削除しますか？（元に戻せません）')){
+        orders = orders.filter(o=>o.id!==id);
+        saveOrders();
+        renderList();
+        renderCalendar();
+      }
+    }else if(action === 'print'){
+      printOrder(id);
+    }
+  }
+
+  function attachActions(container){
+    container.addEventListener('click', (e)=>{
+      const btn = e.target.closest('button[data-action]');
+      if(!btn) return;
+      handleCardAction(btn.dataset.action, btn.dataset.id);
+    });
+  }
+  attachActions(orderListContainer);
+
+  function loadOrderIntoForm(id){
+    const o = orders.find(x=>x.id===id);
+    if(!o) return;
+    document.getElementById('orderName').value = o.name || '';
+    document.getElementById('orderPhone').value = o.phone || '';
+    document.getElementById('orderAddress').value = o.address || '';
+    document.getElementById('orderDistrict').value = o.district || '';
+    document.getElementById('orderFieldInfo').value = o.fieldInfo || '';
+    document.getElementById('orderReceivedDate').value = o.receivedDate || todayStr();
+    document.getElementById('orderDesiredDate').value = o.desiredDate || '';
+    document.getElementById('orderWorkMemo').value = o.workMemo || '';
+    document.getElementById('orderPriceMemo').value = o.priceMemo || '';
+    document.getElementById('orderStatus').value = o.status || 'pending';
+    document.getElementById('orderOcrText').value = o.ocrText || '';
+    document.getElementById('orderOcrTextDisplay').textContent = o.ocrText || '（なし）';
+    document.getElementById('editingId').value = o.id;
+    selectedWork = (o.workItems||[]).slice();
+    setOrderType(o.orderType || 'single');
+    document.getElementById('orderSetPrice').value = o.setPrice || '';
+    chips.forEach(c=>c.classList.toggle('on', selectedWork.includes(c.dataset.val)));
+    document.getElementById('formTitle').textContent = '注文内容の編集';
+    document.getElementById('cancelEditButton').style.display = 'block';
+    document.getElementById('formStatus').textContent = '';
+    document.getElementById('customerPicker').value = '';
+  }
+
+  function escapeHtml(str){
+    return String(str||'').replace(/[&<>"']/g, s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  }
+
+  // ---------- 出力 ----------
+  const COLUMNS = ['受付日','希望日','お客様名','電話番号','住所','地区','圃場情報','注文タイプ','セット料金','作業内容','作業メモ','料金メモ','ステータス'];
+
+  function toRow(o){
+    return [
+      o.receivedDate || '',
+      o.desiredDate || '',
+      o.name || '',
+      o.phone || '',
+      o.address || '',
+      o.district || '',
+      o.fieldInfo || '',
+      o.orderType === 'set' ? 'セット' : '単品',
+      o.orderType === 'set' ? (o.setPrice || '') : '',
+      (o.workItems||[]).join('・'),
+      o.workMemo || '',
+      o.priceMemo || '',
+      statusLabel[o.status] || o.status || ''
+    ];
+  }
+
+  document.getElementById('exportExcelButton').addEventListener('click', ()=>{
+    const list = getFilteredSorted();
+    if(list.length === 0){ alert('出力対象のデータがありません。'); return; }
+    const data = list.map(o=>{
+      const row = {};
+      COLUMNS.forEach((c,i)=>{ row[c] = toRow(o)[i]; });
+      return row;
+    });
+    const worksheet = XLSX.utils.json_to_sheet(data, {header: COLUMNS});
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, '注文データ');
+    const wbout = XLSX.write(workbook, {bookType:'xlsx', type:'array'});
+    const blob = new Blob([wbout], {type:'application/octet-stream'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const now = new Date();
+    const ts = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+    a.href = url;
+    a.download = `稲刈り注文一覧_${ts}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    document.getElementById('exportStatus').textContent = `Excelファイルを出力しました（${list.length}件）`;
+  });
+
+  function buildTsv(withHeader){
+    const list = getFilteredSorted();
+    const lines = [];
+    if(withHeader) lines.push(COLUMNS.join('\t'));
+    list.forEach(o=> lines.push(toRow(o).map(v=>String(v).replace(/\t/g,' ').replace(/\n/g,' ')).join('\t')));
+    return {text: lines.join('\n'), count: list.length};
+  }
+
+  async function copyTsv(withHeader){
+    const {text, count} = buildTsv(withHeader);
+    if(count === 0){ alert('コピー対象のデータがありません。'); return; }
+    try{
+      await navigator.clipboard.writeText(text);
+      document.getElementById('exportStatus').textContent = `TSVをコピーしました（${count}件）。スプレッドシートに貼り付けてください。`;
+      document.getElementById('tsvFallback').style.display = 'none';
+    }catch(e){
+      const fb = document.getElementById('tsvFallback');
+      fb.style.display = 'block';
+      fb.value = text;
+      fb.focus();
+      fb.select();
+      document.getElementById('exportStatus').textContent = '自動コピーできませんでした。下の欄が選択済みなので手動でコピーしてください。';
+    }
+  }
+
+  document.getElementById('copyTsvHeaderButton').addEventListener('click', ()=>copyTsv(true));
+  document.getElementById('copyTsvDataButton').addEventListener('click', ()=>copyTsv(false));
+
+  // ---------- 印刷 ----------
+  const printArea = document.getElementById('printArea');
+
+  function printListNow(){
+    const list = getFilteredSorted();
+    if(list.length === 0){ alert('印刷対象のデータがありません。'); return; }
+    const now = new Date();
+    const rowsHtml = list.map(o=>`
+      <tr>
+        <td>${escapeHtml(o.receivedDate||'')}</td>
+        <td>${escapeHtml(o.desiredDate||'')}</td>
+        <td>${escapeHtml(o.name)}</td>
+        <td>${escapeHtml(o.phone||'')}</td>
+        <td>${escapeHtml(o.district||'')}</td>
+        <td>${escapeHtml(o.fieldInfo||'')}</td>
+        <td>${o.orderType==='set' ? 'セット' : '単品'}</td>
+        <td>${escapeHtml(o.orderType==='set' ? (o.setPrice||'') : '')}</td>
+        <td>${escapeHtml((o.workItems||[]).join('・'))}</td>
+        <td>${escapeHtml(statusLabel[o.status]||o.status||'')}</td>
+      </tr>`).join('');
+    printArea.innerHTML = `
+      <h2>稲刈り注文一覧</h2>
+      <div class="print-sub">出力日時: ${now.toLocaleString('ja-JP')} ／ 件数: ${list.length}件</div>
+      <table>
+        <thead>
+          <tr><th>受付日</th><th>希望日</th><th>お客様名</th><th>電話番号</th><th>地区</th><th>圃場情報</th><th>タイプ</th><th>セット料金</th><th>作業内容</th><th>状況</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`;
+    window.print();
+  }
+
+  function printOrder(id){
+    const o = orders.find(x=>x.id===id);
+    if(!o) return;
+    printArea.innerHTML = `
+      <div class="slip">
+        <div class="slip-title">稲刈り注文書</div>
+        <div class="print-sub">受付日: ${escapeHtml(o.receivedDate||'-')}</div>
+        <div class="slip-row"><span class="slip-label">お客様名</span>${escapeHtml(o.name)} 様</div>
+        <div class="slip-row"><span class="slip-label">電話番号</span>${escapeHtml(o.phone||'-')}</div>
+        <div class="slip-row"><span class="slip-label">住所</span>${escapeHtml(o.address||'-')}</div>
+        <div class="slip-row"><span class="slip-label">地区</span>${escapeHtml(o.district||'-')}</div>
+        <div class="slip-row"><span class="slip-label">圃場情報</span>${escapeHtml(o.fieldInfo||'-')}</div>
+        <div class="slip-row"><span class="slip-label">希望日</span>${escapeHtml(o.desiredDate||'未定')}</div>
+        <div class="slip-row"><span class="slip-label">注文タイプ</span>${o.orderType==='set' ? 'セット（稲刈り+搬送+乾燥）' : '単品'}</div>
+        ${o.orderType==='set' ? `<div class="slip-row"><span class="slip-label">セット料金</span>${escapeHtml(o.setPrice||'未入力')}</div>` : ''}
+        <div class="slip-row"><span class="slip-label">作業内容</span>${escapeHtml((o.workItems||[]).join('・')||'-')}</div>
+        <div class="slip-row"><span class="slip-label">作業メモ</span>${escapeHtml(o.workMemo||'-')}</div>
+        <div class="slip-row"><span class="slip-label">料金メモ</span>${escapeHtml(o.priceMemo||'-')}</div>
+        <div class="slip-row"><span class="slip-label">状況</span>${escapeHtml(statusLabel[o.status]||o.status||'-')}</div>
+      </div>`;
+    window.print();
+  }
+
+  document.getElementById('printListButton').addEventListener('click', printListNow);
+
+  // ---------- カレンダー ----------
+  let calMonth = new Date();
+  calMonth.setDate(1);
+  let calSelectedDate = null;
+
+  const calMonthLabel = document.getElementById('calMonthLabel');
+  const calWeekdaysEl = document.getElementById('calWeekdays');
+  const calGridEl = document.getElementById('calGrid');
+  const calDayTitle = document.getElementById('calDayTitle');
+  const calDayList = document.getElementById('calDayList');
+  const calUndecidedList = document.getElementById('calUndecidedList');
+
+  function pad2(n){ return String(n).padStart(2,'0'); }
+  function fmtDate(y,m,d){ return `${y}-${pad2(m+1)}-${pad2(d)}`; }
+
+  function renderCalendar(){
+    const y = calMonth.getFullYear();
+    const m = calMonth.getMonth();
+    calMonthLabel.textContent = `${y}年${m+1}月`;
+
+    const weekdayNames = ['日','月','火','水','木','金','土'];
+    calWeekdaysEl.innerHTML = weekdayNames.map((w,i)=>
+      `<div class="cal-weekday" style="color:${i===0?'#C1443A':i===6?'#3B6EA5':'inherit'}">${w}</div>`
+    ).join('');
+
+    const firstWeekday = new Date(y,m,1).getDay();
+    const daysInMonth = new Date(y,m+1,0).getDate();
+    const daysInPrevMonth = new Date(y,m,0).getDate();
+    const todayStr2 = todayStr();
+
+    const map = {};
+    orders.forEach(o=>{
+      if(o.desiredDate){
+        (map[o.desiredDate] = map[o.desiredDate] || []).push(o);
+      }
+    });
+
+    let cellsHtml = '';
+    for(let i=firstWeekday-1; i>=0; i--){
+      const d = daysInPrevMonth - i;
+      cellsHtml += `<div class="cal-day other-month"><div class="cal-daynum">${d}</div></div>`;
+    }
+    for(let d=1; d<=daysInMonth; d++){
+      const dateStr = fmtDate(y,m,d);
+      const dayOrders = map[dateStr] || [];
+      const isToday = dateStr === todayStr2;
+      const isSelected = dateStr === calSelectedDate;
+      const dow = new Date(y,m,d).getDay();
+      const numColor = isSelected ? '#fff' : (dow===0 ? '#C1443A' : dow===6 ? '#3B6EA5' : 'inherit');
+      let dots = '';
+      dayOrders.slice(0,4).forEach(o=>{
+        dots += `<span class="cal-dot ${o.status==='done'?'done':o.status==='progress'?'progress':''}"></span>`;
+      });
+      cellsHtml += `<div class="cal-day ${isToday?'today':''} ${isSelected?'selected':''}" data-date="${dateStr}">
+        ${dayOrders.length ? `<span class="cal-count">${dayOrders.length}</span>` : ''}
+        <div class="cal-daynum" style="color:${numColor}">${d}</div>
+        <div class="cal-dots">${dots}</div>
+      </div>`;
+    }
+    const totalCells = firstWeekday + daysInMonth;
+    const trailing = (7 - (totalCells % 7)) % 7;
+    for(let d=1; d<=trailing; d++){
+      cellsHtml += `<div class="cal-day other-month"><div class="cal-daynum">${d}</div></div>`;
+    }
+    calGridEl.innerHTML = cellsHtml;
+
+    renderCalDayList();
+    renderCalUndecided();
+  }
+
+  function renderCalDayList(){
+    if(!calSelectedDate){
+      calDayTitle.textContent = '日付を選択してください';
+      calDayList.innerHTML = '';
+      return;
+    }
+    const dayOrders = orders.filter(o=>o.desiredDate === calSelectedDate);
+    const [yy,mm,dd] = calSelectedDate.split('-');
+    calDayTitle.textContent = `${yy}年${parseInt(mm)}月${parseInt(dd)}日 の注文（${dayOrders.length}件）`;
+
+    if(dayOrders.length === 0){
+      calDayList.innerHTML = '<div class="empty-state">この日の注文はありません。</div>';
+      return;
+    }
+
+    // 地区ごとにグループ化（コンバイン移動の効率を考え、件数が多い地区から表示）
+    const groups = {};
+    dayOrders.forEach(o=>{
+      const key = o.district ? o.district.trim() : '';
+      const label = key || '地区未設定';
+      (groups[label] = groups[label] || []).push(o);
+    });
+    const groupNames = Object.keys(groups).sort((a,b)=>{
+      if(a === '地区未設定') return 1;
+      if(b === '地区未設定') return -1;
+      return groups[b].length - groups[a].length;
+    });
+
+    calDayList.innerHTML = groupNames.map(name=>{
+      const list = groups[name];
+      return `
+        <div class="district-group">
+          <div class="district-group-header">🚜 ${escapeHtml(name)}（${list.length}件）</div>
+          ${list.map(orderCardHtml).join('')}
+        </div>`;
+    }).join('');
+  }
+
+  function renderCalUndecided(){
+    const undecided = orders.filter(o=>!o.desiredDate);
+    calUndecidedList.innerHTML = undecided.length
+      ? undecided.map(orderCardHtml).join('')
+      : '<div class="empty-state">未定の注文はありません。</div>';
+  }
+
+  calGridEl.addEventListener('click', (e)=>{
+    const cell = e.target.closest('.cal-day');
+    if(!cell || !cell.dataset.date) return;
+    calSelectedDate = (calSelectedDate === cell.dataset.date) ? null : cell.dataset.date;
+    renderCalendar();
+  });
+
+  document.getElementById('calPrevBtn').addEventListener('click', ()=>{
+    calMonth.setMonth(calMonth.getMonth()-1);
+    renderCalendar();
+  });
+  document.getElementById('calNextBtn').addEventListener('click', ()=>{
+    calMonth.setMonth(calMonth.getMonth()+1);
+    renderCalendar();
+  });
+
+  attachActions(calDayList);
+  attachActions(calUndecidedList);
+
+  // ---------- 初期化 ----------
+  resetForm();
+  updateSummary();
+  renderList();
+})();
+</script>
+</body>
+</html>
